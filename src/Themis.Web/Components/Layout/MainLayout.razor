@@ -1,0 +1,23 @@
+@inherits LayoutComponentBase
+
+<div class="kabuk">
+    <aside class="yan">
+        <a class="marka" href="/">Themis<small>Dava takip</small></a>
+        <nav>
+            <NavLink href="/" Match="NavLinkMatch.All">Pano</NavLink>
+            <NavLink href="/davalar">Davalar</NavLink>
+            <NavLink href="/takvim">Duruşma takvimi</NavLink>
+            <NavLink href="/muvekkiller">Müvekkiller</NavLink>
+            <NavLink href="/avukatlar">Avukatlar</NavLink>
+            <NavLink href="/asistan">Asistan</NavLink>
+        </nav>
+        <p class="yan-not">Kayıtlar uydurmadır.<br />Hukuki tavsiye vermez.</p>
+    </aside>
+    <main>@Body</main>
+</div>
+
+<DxToastProvider Name="Genel" HorizontalAlignment="HorizontalAlignment.Right" VerticalAlignment="VerticalEdge.Bottom" />
+
+<div id="blazor-error-ui">
+    Beklenmeyen bir hata oluştu. <a href="" class="reload">Sayfayı yenile</a>
+</div>

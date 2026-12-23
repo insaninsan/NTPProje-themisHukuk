@@ -1,0 +1,199 @@
+@page "/davalar/{Id:int}"
+@inherits SayfaTemeli
+@inject DavaServisi Servis
+@inject DurusmaServisi Durusmalar
+@inject IDepo<Gorev> Gorevler
+@inject IDepo<DavaNotu> Notlar
+@inject IDepo<FinansHareketi> Hareketler
+@inject IAsistan Asistan
+@inject NavigationManager Gezgin
+
+<PageTitle>@(_dava?.Baslik ?? "Dava") · Themis</PageTitle>
+@if (_dava is null)
+{
+    @if (_yuklendi) { <h1>Dava bulunamadı</h1> <p><a href="/davalar">Davalara dön</a></p> }
+    return;
+}
+
+<header class="baslik">
+    <div>
+        <p><a href="/davalar">Davalar</a> / @_dava.DosyaNo</p>
+        <h1>@_dava.Baslik</h1>
+        <p>@_dava.TurAdi, @_dava.Mahkeme <span class="durum @_dava.Durum.ToString().ToLowerInvariant()">@Bicim.DurumAdlari[_dava.Durum]</span></p>
+    </div>
+    <div class="dugmeler">
+        <DxButton Text="Sil" RenderStyle="ButtonRenderStyle.Danger" RenderStyleMode="ButtonRenderStyleMode.Text" Click="DavaSilSor" />
+        <DxButton Text="Düzenle" Click="() => _pencere.AcAsync(_dava)" />
+    </div>
+</header>
+
+<div class="detay">
+    <aside>
+        <dl class="kunye">
+            <dt>Müvekkil</dt><dd>@_dava.Muvekkil?.AdSoyad<small>@_dava.Muvekkil?.Telefon</small></dd>
+            <dt>Avukat</dt><dd>@_dava.Avukat?.AdSoyad</dd>
+            <dt>Açılış</dt><dd>@_dava.AcilisTarihi.ToString("d MMMM yyyy")</dd>
+            @if (_dava.DavaDegeri > 0) { <dt>Dava değeri</dt><dd>@Bicim.Tl(_dava.DavaDegeri)</dd> }
+            @switch (_dava)
+            {
+                case CezaDavasi c: <dt>Tutukluluk</dt><dd>@(c.TutukluMu ? "Tutuklu" : "Tutuksuz")</dd> break;
+                case IsDavasi { HizmetYili: { } yil }: <dt>Hizmet süresi</dt><dd>@yil.ToString("N1") yıl</dd> break;
+                case AileDavasi a: <dt>Çocuk sayısı</dt><dd>@a.CocukSayisi</dd> break;
+                case IcraDosyasi i: <dt>Faizli güncel alacak</dt><dd>@Bicim.Tl(i.GuncelAlacak(DateTime.Now))</dd> break;
+            }
+            <dt>Tahmini masraf</dt><dd>@Bicim.Tl(_dava.TahminiMasraf())<small>Örnek katsayılarla</small></dd>
+        </dl>
+        @if (_dava.OncelikNedenleri(DateTime.Now) is { Count: > 0 } nedenler)
+        {
+            <h2>Öncelik: @_dava.OncelikPuani(DateTime.Now)</h2>
+            <ul class="neden-listesi">@foreach (var n in nedenler) { <li>@n.Aciklama<b>+@n.Puan</b></li> }</ul>
+        }
+    </aside>
+
+    <section>
+        <div class="ozet">
+            <div class="ozet-ust"><h2>Dosya özeti</h2>
+                <DxButton Text="@(_ozetleniyor ? "Özetleniyor…" : _ozet is null ? "Özetle" : "Yenile")" Enabled="!_ozetleniyor" SizeMode="SizeMode.Small" RenderStyleMode="ButtonRenderStyleMode.Outline" Click="Ozetle" /></div>
+            @if (_ozet is not null)
+            {
+                <p class="cevap">@_ozet.Metin</p>
+                <small>Kaynak: @_ozet.Kaynak. @_ozet.Uyari</small>
+            }
+            else { <p>@(_dava.Aciklama.Length > 0 ? _dava.Aciklama : "Açıklama girilmemiş.")</p> }
+        </div>
+
+        <DxTabs RenderMode="TabsRenderMode.OnDemand">
+            <DxTabPage Text="@($"Görevler ({_dava.Gorevler.Count(g => !g.Tamamlandi)})")">
+                <div class="ekle">
+                    <DxTextBox @bind-Text="_gorev" NullText="Yapılacak iş" CssClass="genis" />
+                    <DxDateEdit @bind-Date="_gorevTarihi" CssClass="tarih" />
+                    <DxButton Text="Görev ekle" Click="GorevEkle" />
+                </div>
+                <ul class="kayitlar">
+                    @foreach (var g in _dava.Gorevler.OrderBy(g => g.Tamamlandi).ThenBy(g => g.SonTarih))
+                    {
+                        <li @key="g.Id" class="@(g.Tamamlandi ? "bitti" : g.GeciktiMi(DateTime.Now) ? "gecikti" : "")">
+                            <DxCheckBox Checked="g.Tamamlandi" CheckedChanged="(bool v) => GorevIsaretle(g, v)">@g.Baslik</DxCheckBox>
+                            <small>@g.SonTarih.ToString("d MMM") (@Bicim.GunFarki(g.SonTarih))</small>
+                            <button class="sil" aria-label="@g.Baslik görevini sil" @onclick="() => Calistir(() => Gorevler.SilAsync(g.Id))">Sil</button>
+                        </li>
+                    }
+                </ul>
+            </DxTabPage>
+            <DxTabPage Text="@($"Duruşmalar ({_dava.Durusmalar.Count})")">
+                <div class="ekle"><DxButton Text="Duruşma ekle" Enabled="_dava.AcikMi" Click="() => _durusmaPenceresi.Ac(_dava.Id)" /></div>
+                <ul class="kayitlar">
+                    @foreach (var d in _dava.Durusmalar.OrderByDescending(d => d.Baslangic))
+                    {
+                        <li @key="d.Id" class="@(d.Bitis < DateTime.Now ? "bitti" : "")">
+                            <span><b>@d.Baslangic.ToString("d MMMM ddd HH:mm")</b> @d.Salon @(d.Aciklama.Length > 0 ? $"— {d.Aciklama}" : "")</span>
+                            <small>@Bicim.GunFarki(d.Baslangic)</small>
+                            <button class="sil duzenle" @onclick="() => _durusmaPenceresi.Ac(mevcut: d)">Düzenle</button>
+                            <button class="sil" @onclick="() => Calistir(() => Durusmalar.SilAsync(d.Id))">Sil</button>
+                        </li>
+                    }
+                </ul>
+            </DxTabPage>
+            <DxTabPage Text="@($"Notlar ({_dava.Notlar.Count})")">
+                <div class="ekle">
+                    <DxMemo @bind-Text="_not" Rows="2" NullText="Görüşme veya gelişme notu" CssClass="genis" />
+                    <DxButton Text="Not ekle" Click="NotEkle" />
+                </div>
+                <ul class="kayitlar">
+                    @foreach (var n in _dava.Notlar.OrderByDescending(n => n.Tarih))
+                    {
+                        <li @key="n.Id"><span>@n.Metin</span><small>@n.Tarih.ToString("d MMM yyyy")</small><button class="sil" @onclick="() => Calistir(() => Notlar.SilAsync(n.Id))">Sil</button></li>
+                    }
+                </ul>
+            </DxTabPage>
+            <DxTabPage Text="Hesap">
+                <div class="ekle">
+                    <DxComboBox Data="@(new[] { "Tahsilat", "Masraf" })" @bind-Value="_hareketTuru" CssClass="tarih" />
+                    <DxTextBox @bind-Text="_hareketAciklama" NullText="Açıklama" CssClass="genis" />
+                    <DxSpinEdit @bind-Value="_tutar" DisplayFormat="N0" Increment="500" CssClass="tarih" />
+                    <DxButton Text="Kaydet" Click="HareketEkle" />
+                </div>
+                <ul class="kayitlar hesap">
+                    <li><span>Vekâlet ücreti</span><b>@Bicim.Tl(_dava.VekaletUcreti)</b></li>
+                    @foreach (var h in _dava.Hareketler.OrderBy(h => h.Tarih))
+                    {
+                        <li @key="h.Id"><span>@h.TurAdi: @h.Aciklama</span><small>@h.Tarih.ToString("d MMM yyyy")</small><b>@(h.BorcEtkisi > 0 ? "+" : "−")@Bicim.Tl(h.Tutar)</b><button class="sil" @onclick="() => Calistir(() => Hareketler.SilAsync(h.Id))">Sil</button></li>
+                    }
+                    <li class="toplam"><span>Kalan borç</span><b>@Bicim.Tl(_dava.KalanBorc)</b></li>
+                </ul>
+            </DxTabPage>
+        </DxTabs>
+    </section>
+</div>
+
+<DavaPenceresi @ref="_pencere" Kaydedildi="_ => Yukle()" />
+<DurusmaPenceresi @ref="_durusmaPenceresi" Kaydedildi="Yukle" />
+<SilmeOnayi @ref="_onay" />
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Dava? _dava;
+    private bool _yuklendi, _ozetleniyor;
+    private AsistanCevabi? _ozet;
+    private DavaPenceresi _pencere = default!;
+    private DurusmaPenceresi _durusmaPenceresi = default!;
+    private SilmeOnayi _onay = default!;
+
+    private string _gorev = "", _not = "", _hareketAciklama = "", _hareketTuru = "Tahsilat";
+    private DateTime _gorevTarihi = DateTime.Today.AddDays(3);
+    private decimal _tutar;
+
+    protected override Task OnParametersSetAsync() => Yukle();
+
+    private async Task Yukle()
+    {
+        _dava = await Servis.BulAsync(Id);
+        _yuklendi = true;
+    }
+
+    private async Task<bool> Calistir(Func<Task> islem)
+    {
+        var tamam = await DeneAsync(islem);
+        if (tamam) await Yukle();
+        return tamam;
+    }
+
+    private async Task GorevEkle()
+    {
+        if (await Calistir(() => Gorevler.EkleAsync(new Gorev { DavaId = Id, Baslik = _gorev, SonTarih = _gorevTarihi }))) _gorev = "";
+    }
+
+    private Task GorevIsaretle(Gorev gorev, bool tamam)
+    {
+        gorev.Tamamlandi = tamam;
+        return Calistir(() => Gorevler.GuncelleAsync(gorev));
+    }
+
+    private async Task NotEkle()
+    {
+        if (await Calistir(() => Notlar.EkleAsync(new DavaNotu { DavaId = Id, Metin = _not, Tarih = DateTime.Now }))) _not = "";
+    }
+
+    private async Task HareketEkle()
+    {
+        var tamam = await Calistir(() =>
+        {
+            FinansHareketi hareket = _hareketTuru == "Masraf" ? new Masraf() : new Tahsilat();
+            (hareket.DavaId, hareket.Tutar, hareket.Aciklama, hareket.Tarih) = (Id, _tutar, _hareketAciklama, DateTime.Now);
+            return Hareketler.EkleAsync(hareket);
+        });
+        if (tamam) (_tutar, _hareketAciklama) = (0, "");
+    }
+
+    private async Task Ozetle()
+    {
+        _ozetleniyor = true;
+        await DeneAsync(async () => _ozet = await Asistan.OzetleAsync(_dava!));
+        _ozetleniyor = false;
+    }
+
+    private void DavaSilSor() => _onay.Sor(
+        $"“{_dava!.Baslik}” davası; duruşmaları, görevleri, notları ve hesap kayıtlarıyla birlikte kalıcı olarak silinecek.",
+        async () => { if (await DeneAsync(() => Servis.SilAsync(Id), "Dava silindi")) Gezgin.NavigateTo("/davalar"); });
+}

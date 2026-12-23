@@ -1,0 +1,41 @@
+@page "/davalar"
+@inherits SayfaTemeli
+@inject DavaServisi Servis
+@inject NavigationManager Gezgin
+
+<PageTitle>Davalar · Themis</PageTitle>
+<header class="baslik">
+    <h1>Davalar</h1>
+    <div class="dugmeler">
+        <DxButton Text="Excel'e aktar" RenderStyle="ButtonRenderStyle.Secondary" RenderStyleMode="ButtonRenderStyleMode.Outline" Click="Aktar" />
+        <DxButton Text="Yeni dava" Click="() => _pencere.AcAsync()" />
+    </div>
+</header>
+
+<DxGrid @ref="_tablo" Data="_davalar" KeyFieldName="@nameof(Dava.Id)" ShowSearchBox="true" SearchBoxNullText="Dosya no, başlık veya kişi ara" ShowGroupPanel="true" PageSize="15"
+        RowClick="e => Git((int)e.Grid.GetRowValue(e.VisibleIndex, nameof(Dava.Id)))" CssClass="tablo tiklanir">
+    <Columns>
+        <DxGridDataColumn FieldName="@nameof(Dava.DosyaNo)" Caption="Dosya no" Width="140px" />
+        <DxGridDataColumn FieldName="@nameof(Dava.Baslik)" Caption="Başlık" MinWidth="220" />
+        <DxGridDataColumn FieldName="@nameof(Dava.TurAdi)" Caption="Tür" Width="130px" FilterMenuButtonDisplayMode="GridFilterMenuButtonDisplayMode.Always" />
+        <DxGridDataColumn FieldName="Muvekkil.AdSoyad" Caption="Müvekkil" />
+        <DxGridDataColumn FieldName="Avukat.AdSoyad" Caption="Avukat" FilterMenuButtonDisplayMode="GridFilterMenuButtonDisplayMode.Always" />
+        <DxGridDataColumn FieldName="@nameof(Dava.Durum)" Caption="Durum" Width="150px">
+            <CellDisplayTemplate><span class="durum @context.Value.ToString()!.ToLowerInvariant()">@Bicim.DurumAdlari[(DavaDurumu)context.Value]</span></CellDisplayTemplate>
+        </DxGridDataColumn>
+        <DxGridDataColumn FieldName="@nameof(Dava.KalanBorc)" Caption="Kalan borç" DisplayFormat="N0" Width="120px" />
+    </Columns>
+    <TotalSummary><DxGridSummaryItem SummaryType="GridSummaryItemType.Sum" FieldName="@nameof(Dava.KalanBorc)" ValueDisplayFormat="N0" DisplayText="Toplam {0} ₺" /></TotalSummary>
+</DxGrid>
+<DavaPenceresi @ref="_pencere" Kaydedildi="d => Git(d.Id)" />
+
+@code {
+    private IGrid _tablo = default!;
+    private DavaPenceresi _pencere = default!;
+    private List<Dava> _davalar = [];
+
+    protected override async Task OnInitializedAsync() => _davalar = await Servis.ListeleAsync();
+
+    private void Git(int id) => Gezgin.NavigateTo($"/davalar/{id}");
+    private Task Aktar() => DeneAsync(() => _tablo.ExportToXlsxAsync($"davalar-{DateTime.Today:yyyy-MM-dd}"));
+}

@@ -1,0 +1,84 @@
+@page "/takvim"
+@inherits SayfaTemeli
+@inject DavaServisi Davalar
+@inject DurusmaServisi Durusmalar
+
+<PageTitle>Duruşma takvimi · Themis</PageTitle>
+<header class="baslik">
+    <div><h1>Duruşma takvimi</h1><p>Duruşmayı sürükleyerek taşıyın. Avukatın başka duruşmasıyla çakışırsa değişiklik kabul edilmez.</p></div>
+    <DxButton Text="Yeni duruşma" Click="() => _pencere.Ac(secenekler: _davalar.Where(d => d.AcikMi).ToList())" />
+</header>
+<ul class="renkler">@foreach (var e in _etiketler) { <li><i class="@e.Renk"></i>@e.Ad</li> }</ul>
+
+@if (_depo is not null)
+{
+    <DxScheduler @bind-StartDate="_baslangic" DataStorage="_depo" ActiveViewType="SchedulerViewType.WorkWeek" FirstDayOfWeek="DayOfWeek.Monday"
+                 AllowCreateAppointment="false" AllowDeleteAppointment="false" AllowResizeAppointment="false"
+                 AppointmentFormShowing="FormAciliyor"
+                 AppointmentUpdated="Tasindi" CssClass="takvim">
+        <DxSchedulerWorkWeekView ShowWorkTimeOnly="true" WorkTime="@(new DxSchedulerTimeSpanRange(TimeSpan.FromHours(8), TimeSpan.FromHours(18)))" />
+        <DxSchedulerMonthView />
+    </DxScheduler>
+}
+<DurusmaPenceresi @ref="_pencere" Kaydedildi="Yukle" />
+
+@code {
+    private class Kayit
+    {
+        public int Id { get; set; }
+        public int Tur { get; set; }
+        public string Konu { get; set; } = "";
+        public string Yer { get; set; } = "";
+        public string Bilgi { get; set; } = "";
+        public DateTime Bas { get; set; }
+        public DateTime Bit { get; set; }
+        public int Etiket { get; set; }
+        public Durusma Kaynak { get; set; } = default!;
+    }
+
+    private record Etiket(int Id, string Ad, string Renk);
+    private static readonly string[] Renkler = ["renk-yesil", "renk-kirmizi", "renk-mavi", "renk-hardal", "renk-gri"];
+
+    private DateTime _baslangic = DateTime.Today.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? DateTime.Today.AddDays(2) : DateTime.Today;
+    private DxSchedulerDataStorage? _depo;
+    private List<Dava> _davalar = [];
+    private List<Etiket> _etiketler = [];
+    private DurusmaPenceresi _pencere = default!;
+
+    protected override Task OnInitializedAsync() => Yukle();
+
+    private async Task Yukle()
+    {
+        _davalar = await Davalar.ListeleAsync();
+        _etiketler = _davalar.Select(d => d.Avukat!).DistinctBy(a => a.Id).OrderBy(a => a.Id)
+            .Select((a, i) => new Etiket(a.Id, a.AdSoyad, Renkler[i % Renkler.Length])).ToList();
+        _depo = new DxSchedulerDataStorage
+        {
+            AppointmentsSource = _davalar.SelectMany(d => d.Durusmalar.Select(x => new Kayit
+            {
+                Id = x.Id, Konu = d.Baslik, Yer = x.Salon, Bilgi = $"{d.Muvekkil?.AdSoyad}. {x.Aciklama}", Bas = x.Baslangic, Bit = x.Bitis, Etiket = d.AvukatId, Kaynak = x,
+            })).ToList(),
+            AppointmentMappings = new() { Id = nameof(Kayit.Id), Type = nameof(Kayit.Tur), Subject = nameof(Kayit.Konu), Location = nameof(Kayit.Yer), Description = nameof(Kayit.Bilgi), Start = nameof(Kayit.Bas), End = nameof(Kayit.Bit), LabelId = nameof(Kayit.Etiket) },
+            AppointmentLabelsSource = _etiketler,
+            AppointmentLabelMappings = new() { Id = nameof(Etiket.Id), Caption = nameof(Etiket.Ad), BackgroundCssClass = nameof(Etiket.Renk) },
+        };
+    }
+
+    // DevExpress'in genel formu yerine kendi duruşma penceremiz açılır.
+    private void FormAciliyor(SchedulerAppointmentFormEventArgs e)
+    {
+        e.Cancel = true;
+        if (e.Appointment.SourceObject is Kayit kayit) _pencere.Ac(mevcut: kayit.Kaynak);
+    }
+
+    private async Task Tasindi(DxSchedulerAppointmentItem oge)
+    {
+        var eski = ((Kayit)oge.SourceObject).Kaynak;
+        if (oge.Start == eski.Baslangic) return; // aynı yere bırakıldı
+        await DeneAsync(() => Durusmalar.KaydetAsync(new Durusma
+        {
+            Id = eski.Id, DavaId = eski.DavaId, Salon = eski.Salon, Aciklama = eski.Aciklama, SureDakika = eski.SureDakika, Baslangic = oge.Start,
+        }), $"Duruşma {oge.Start:d MMMM HH:mm} saatine taşındı");
+        await Yukle(); // hata varsa kayıt eski yerine döner
+    }
+}

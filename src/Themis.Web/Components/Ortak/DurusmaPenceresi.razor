@@ -1,0 +1,67 @@
+@inherits SayfaTemeli
+@inject DurusmaServisi Servis
+
+<DxPopup @bind-Visible="_acik" HeaderText="@(_id == 0 ? "Yeni duruşma" : "Duruşmayı düzenle")" Width="520px" ShowFooter="true" CloseOnOutsideClick="false">
+    <BodyContentTemplate Context="govde">
+        <DxFormLayout CaptionPosition="CaptionPosition.Vertical">
+            @if (_davalar.Count > 0)
+            {
+                <DxFormLayoutItem Caption="Dava" ColSpanMd="12">
+                    <DxComboBox Data="_davalar" @bind-Value="_davaId" ValueFieldName="@nameof(Dava.Id)" TextFieldName="@nameof(Dava.Baslik)" SearchMode="ListSearchMode.AutoSearch" NullText="Dava seçin" />
+                </DxFormLayoutItem>
+            }
+            <DxFormLayoutItem Caption="Tarih ve saat" ColSpanMd="8">
+                <DxDateEdit @bind-Date="_baslangic" TimeSectionVisible="true" Format="dd.MM.yyyy HH:mm" Mask="dd.MM.yyyy HH:mm" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Süre (dk)" ColSpanMd="4"><DxSpinEdit @bind-Value="_sure" Increment="15" /></DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Salon" ColSpanMd="12"><DxTextBox @bind-Text="_salon" /></DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Açıklama" ColSpanMd="12"><DxTextBox @bind-Text="_aciklama" /></DxFormLayoutItem>
+        </DxFormLayout>
+        @if (_hata is not null) { <p class="form-hata" role="alert">@_hata</p> }
+    </BodyContentTemplate>
+    <FooterContentTemplate Context="alt">
+        <DxButton Text="Vazgeç" RenderStyle="ButtonRenderStyle.Secondary" RenderStyleMode="ButtonRenderStyleMode.Outline" Click="() => _acik = false" />
+        <DxButton Text="Duruşmayı kaydet" Click="Kaydet" />
+    </FooterContentTemplate>
+</DxPopup>
+
+@code {
+    [Parameter] public EventCallback Kaydedildi { get; set; }
+
+    private bool _acik;
+    private int _id, _sure = 45;
+    private int? _davaId;
+    private DateTime _baslangic;
+    private string _salon = "", _aciklama = "";
+    private string? _hata;
+    private List<Dava> _davalar = [];
+
+    /// <summary>Dava listesi verilirse kullanıcı davayı kendisi seçer.</summary>
+    public void Ac(int? davaId = null, List<Dava>? secenekler = null, Durusma? mevcut = null)
+    {
+        _davalar = secenekler ?? [];
+        _davaId = davaId ?? mevcut?.DavaId;
+        _id = mevcut?.Id ?? 0;
+        _baslangic = mevcut?.Baslangic ?? DateTime.Today.AddDays(1).AddHours(10);
+        _sure = mevcut?.SureDakika ?? 45;
+        _salon = mevcut?.Salon ?? "";
+        _aciklama = mevcut?.Aciklama ?? "";
+        _hata = null;
+        _acik = true;
+        StateHasChanged();
+    }
+
+    private async Task Kaydet()
+    {
+        try
+        {
+            await Servis.KaydetAsync(new Durusma
+            {
+                Id = _id, DavaId = _davaId ?? 0, Baslangic = _baslangic, SureDakika = _sure, Salon = _salon, Aciklama = _aciklama ?? "",
+            });
+        }
+        catch (ThemisHatasi hata) { _hata = hata.Message; return; }
+        _acik = false;
+        await Kaydedildi.InvokeAsync();
+    }
+}

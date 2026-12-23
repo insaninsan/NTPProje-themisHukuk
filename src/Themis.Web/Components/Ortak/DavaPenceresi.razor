@@ -1,0 +1,113 @@
+@inherits SayfaTemeli
+@inject DavaServisi Servis
+@inject IDepo<Muvekkil> Muvekkiller
+@inject IDepo<Avukat> Avukatlar
+@inject IDavaSiniflandirici Siniflandirici
+
+<DxPopup @bind-Visible="_acik" HeaderText="@(_dava is null ? "Yeni dava" : "Davayı düzenle")" Width="760px" MaxHeight="92vh" Scrollable="true" ShowFooter="true" CloseOnOutsideClick="false">
+    <BodyContentTemplate Context="govde">
+        <DxFormLayout CaptionPosition="CaptionPosition.Vertical">
+            <DxFormLayoutItem Caption="Olay" ColSpanMd="12">
+                <DxMemo Text="@_form.Aciklama" TextChanged="OlayDegisti" BindValueMode="BindValueMode.OnDelayedInput" InputDelay="500" Rows="3" NullText="Müvekkilin anlattıklarını yazın" />
+            </DxFormLayoutItem>
+            @if (_dava is null && _tahmin is not null)
+            {
+                <DxFormLayoutItem ColSpanMd="12">
+                    <div class="tahmin">
+                        <span>Bu anlatım <b>@DavaFabrikasi.TurAdlari[_tahmin.Tur]</b> gibi görünüyor <small>(güven %@((_tahmin.Guven * 100).ToString("N0")))</small></span>
+                        @if (_form.Tur == _tahmin.Tur) { <span class="tamam">Seçili</span> }
+                        else { <DxButton Text="Bu türü seç" SizeMode="SizeMode.Small" RenderStyleMode="ButtonRenderStyleMode.Outline" Click="() => _form.Tur = _tahmin.Tur" /> }
+                    </div>
+                </DxFormLayoutItem>
+            }
+            <DxFormLayoutItem Caption="Dava türü" ColSpanMd="4">
+                <DxComboBox Data="DavaFabrikasi.TurAdlari" ValueFieldName="Key" TextFieldName="Value" @bind-Value="_form.Tur" Enabled="_dava is null" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Başlık" ColSpanMd="8"><DxTextBox @bind-Text="_form.Baslik" /></DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Dosya no" ColSpanMd="4"><DxTextBox @bind-Text="_form.DosyaNo" NullText="2026/123 E." /></DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Mahkeme / daire" ColSpanMd="8"><DxTextBox @bind-Text="_form.Mahkeme" /></DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Müvekkil" ColSpanMd="6">
+                <DxComboBox Data="_muvekkiller" @bind-Value="_form.MuvekkilId" ValueFieldName="@nameof(Kisi.Id)" TextFieldName="@nameof(Kisi.AdSoyad)" SearchMode="ListSearchMode.AutoSearch" NullText="Seçin" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Avukat" ColSpanMd="6">
+                <DxComboBox Data="_avukatlar" @bind-Value="_form.AvukatId" ValueFieldName="@nameof(Kisi.Id)" TextFieldName="@nameof(Kisi.AdSoyad)" NullText="Seçin" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Açılış tarihi" ColSpanMd="6"><DxDateEdit @bind-Date="_form.AcilisTarihi" /></DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Durum" ColSpanMd="6">
+                <DxComboBox Data="Bicim.DurumAdlari" ValueFieldName="Key" TextFieldName="Value" @bind-Value="_form.Durum" />
+            </DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Dava değeri (₺)" ColSpanMd="6"><DxSpinEdit @bind-Value="_form.DavaDegeri" Increment="1000" DisplayFormat="N0" /></DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Vekâlet ücreti (₺)" ColSpanMd="6"><DxSpinEdit @bind-Value="_form.VekaletUcreti" Increment="1000" DisplayFormat="N0" /></DxFormLayoutItem>
+
+            @switch (_form.Tur)
+            {
+                case DavaTuru.Ceza:
+                    <DxFormLayoutItem ColSpanMd="12"><DxCheckBox @bind-Checked="_form.TutukluMu">Müvekkil tutuklu</DxCheckBox></DxFormLayoutItem>
+                    break;
+                case DavaTuru.Is:
+                    <DxFormLayoutItem Caption="İşe giriş" ColSpanMd="6"><DxDateEdit @bind-Date="_form.IseGiris" /></DxFormLayoutItem>
+                    <DxFormLayoutItem Caption="İşten çıkış" ColSpanMd="6"><DxDateEdit @bind-Date="_form.IstenCikis" /></DxFormLayoutItem>
+                    <DxFormLayoutItem ColSpanMd="12"><DxCheckBox @bind-Checked="_form.ArabuluculukTamam">Arabuluculuk tamamlandı</DxCheckBox></DxFormLayoutItem>
+                    break;
+                case DavaTuru.Aile:
+                    <DxFormLayoutItem Caption="Çocuk sayısı" ColSpanMd="6"><DxSpinEdit @bind-Value="_form.CocukSayisi" MinValue="0" MaxValue="20" /></DxFormLayoutItem>
+                    <DxFormLayoutItem ColSpanMd="12"><DxCheckBox @bind-Checked="_form.AnlasmaliMi">Taraflar anlaştı</DxCheckBox></DxFormLayoutItem>
+                    break;
+                case DavaTuru.Icra:
+                    <DxFormLayoutItem Caption="Yıllık faiz (%)" ColSpanMd="6"><DxSpinEdit @bind-Value="_form.YillikFaizYuzde" /></DxFormLayoutItem>
+                    <DxFormLayoutItem ColSpanMd="12"><DxCheckBox @bind-Checked="_form.ItirazVar">Borçlu itiraz etti</DxCheckBox></DxFormLayoutItem>
+                    break;
+            }
+        </DxFormLayout>
+        @if (_hata is not null) { <p class="form-hata" role="alert">@_hata</p> }
+    </BodyContentTemplate>
+    <FooterContentTemplate Context="alt">
+        <DxButton Text="Vazgeç" RenderStyle="ButtonRenderStyle.Secondary" RenderStyleMode="ButtonRenderStyleMode.Outline" Click="() => _acik = false" />
+        <DxButton Text="Davayı kaydet" Click="Kaydet" />
+    </FooterContentTemplate>
+</DxPopup>
+
+@code {
+    [Parameter] public EventCallback<Dava> Kaydedildi { get; set; }
+
+    private bool _acik;
+    private Dava? _dava;
+    private DavaFormu _form = new();
+    private TurTahmini? _tahmin;
+    private string? _hata;
+    private List<Muvekkil> _muvekkiller = [];
+    private List<Avukat> _avukatlar = [];
+
+    public async Task AcAsync(Dava? dava = null)
+    {
+        _muvekkiller = await Muvekkiller.ListeleAsync();
+        _avukatlar = await Avukatlar.ListeleAsync();
+        _dava = dava;
+        _form = dava is null ? new() : DavaFormu.Olustur(dava);
+        (_tahmin, _hata, _acik) = (null, null, true);
+        StateHasChanged();
+    }
+
+    private void OlayDegisti(string metin)
+    {
+        _form.Aciklama = metin ?? "";
+        // Birkaç kelimeden kısa metinde tahmin güvenilir olmaz.
+        _tahmin = _form.Aciklama.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length >= 4
+            ? Siniflandirici.TahminEt(_form.Aciklama)[0] : null;
+    }
+
+    private async Task Kaydet()
+    {
+        try
+        {
+            // Düzenlemede taze kayıt alınır; hata olursa ekrandaki nesne bozulmaz.
+            var dava = _dava is null ? DavaFabrikasi.Olustur(_form.Tur)
+                : await Servis.BulAsync(_dava.Id) ?? throw new IsKuraliHatasi("Dava başka bir yerde silinmiş.");
+            _form.Uygula(dava);
+            await Servis.KaydetAsync(dava);
+            _acik = false;
+            await Kaydedildi.InvokeAsync(dava);
+        }
+        catch (ThemisHatasi hata) { _hata = hata.Message; }
+    }
+}

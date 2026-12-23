@@ -1,0 +1,47 @@
+@page "/asistan"
+@inherits SayfaTemeli
+@inject IAsistan Yardimci
+@inject DavaServisi Servis
+
+<PageTitle>Asistan · Themis</PageTitle>
+<header class="baslik"><div><h1>Asistan</h1><p>Cevaplar bürodaki kayıtlardan gelir. Kullanılan: @Yardimci.Ad</p></div></header>
+
+<div class="sohbet">
+    <div class="mesajlar" aria-live="polite">
+        @if (_mesajlar.Count == 0)
+        {
+            <p>Bir soru yazın ya da birini seçin:</p>
+            <div class="oneriler">@foreach (var o in Oneriler) { <button @onclick="() => Sor(o)">@o</button> }</div>
+        }
+        @foreach (var m in _mesajlar)
+        {
+            <div class="@(m.Benden ? "ben" : "o")"><p class="cevap">@m.Metin</p>@if (m.Uyari is not null) { <small>@m.Uyari</small> }</div>
+        }
+        @if (_bekliyor) { <p>Yazıyor…</p> }
+    </div>
+    <EditForm Model="this" OnSubmit="() => Sor(_soru)" class="ekle">
+        <DxTextBox @bind-Text="_soru" BindValueMode="BindValueMode.OnInput" NullText="Örnek: Selin'in davası ne durumda?" CssClass="genis" />
+        <DxButton Text="Sor" SubmitFormOnClick="true" Enabled="!_bekliyor" />
+    </EditForm>
+</div>
+
+@code {
+    private static readonly string[] Oneriler = ["Bugün önce neye bakmalıyım?", "Bu hafta hangi duruşmalar var?", "Kimden ne kadar alacağımız var?", "Geciken görevler neler?"];
+    private record Mesaj(string Metin, bool Benden, string? Uyari = null);
+    private readonly List<Mesaj> _mesajlar = [];
+    private string _soru = "";
+    private bool _bekliyor;
+
+    private async Task Sor(string? soru)
+    {
+        if (_bekliyor || string.IsNullOrWhiteSpace(soru)) return;
+        _mesajlar.Add(new(soru.Trim(), true));
+        (_soru, _bekliyor) = ("", true);
+        await DeneAsync(async () =>
+        {
+            var c = await Yardimci.CevaplaAsync(soru, await Servis.ListeleAsync());
+            _mesajlar.Add(new(c.Metin, false, c.Uyari));
+        });
+        _bekliyor = false;
+    }
+}

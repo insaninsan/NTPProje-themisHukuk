@@ -1,0 +1,25 @@
+<DxPopup @bind-Visible="_acik" HeaderText="Silinsin mi?" Width="420px" ShowFooter="true">
+    <BodyContentTemplate Context="govde"><p class="m0">@_mesaj</p></BodyContentTemplate>
+    <FooterContentTemplate Context="alt">
+        <DxButton Text="Vazgeç" RenderStyle="ButtonRenderStyle.Secondary" RenderStyleMode="ButtonRenderStyleMode.Outline" Click="() => Kapat(false)" />
+        <DxButton Text="Sil" RenderStyle="ButtonRenderStyle.Danger" Click="() => Kapat(true)" />
+    </FooterContentTemplate>
+</DxPopup>
+
+@code {
+    private bool _acik;
+    private string _mesaj = "";
+    private Func<Task>? _onaylaninca;
+
+    public void Sor(string mesaj, Func<Task> onaylaninca)
+    {
+        (_mesaj, _onaylaninca, _acik) = (mesaj, onaylaninca, true);
+        StateHasChanged();
+    }
+
+    private async Task Kapat(bool onay)
+    {
+        _acik = false;
+        if (onay && _onaylaninca is not null) await _onaylaninca();
+    }
+}

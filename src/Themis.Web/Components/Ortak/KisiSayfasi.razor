@@ -1,0 +1,86 @@
+@typeparam T where T : Kisi, new()
+@inherits SayfaTemeli
+@inject KisiServisi<T> Servis
+@inject IDavaDeposu Davalar
+
+<header class="baslik">
+    <h1>@Baslik</h1>
+    <DxButton Text="@($"Yeni {Tekil.ToLower()}")" Click="() => Ac(null)" />
+</header>
+
+<DxGrid Data="_kisiler" KeyFieldName="@nameof(Kisi.Id)" ShowSearchBox="true" SearchBoxNullText="Ara" PageSize="15" CssClass="tablo">
+    <Columns>
+        <DxGridDataColumn FieldName="@nameof(Kisi.AdSoyad)" Caption="Ad soyad" SortIndex="0" />
+        <DxGridDataColumn FieldName="@nameof(Kisi.EkBilgi)" Caption="@EkBilgiAdi" />
+        <DxGridDataColumn FieldName="@nameof(Kisi.Telefon)" Caption="Telefon" />
+        <DxGridDataColumn FieldName="@nameof(Kisi.Eposta)" Caption="E-posta" />
+        <DxGridDataColumn Caption="Açık dava" Width="110px" TextAlignment="GridTextAlignment.Right">
+            <CellDisplayTemplate>@_acikDava.GetValueOrDefault(((T)context.DataItem).Id)</CellDisplayTemplate>
+        </DxGridDataColumn>
+        <DxGridDataColumn Width="170px" AllowSort="false">
+            <CellDisplayTemplate>
+                <DxButton Text="Düzenle" SizeMode="SizeMode.Small" RenderStyleMode="ButtonRenderStyleMode.Text" Click="() => Ac((T)context.DataItem)" />
+                <DxButton Text="Sil" SizeMode="SizeMode.Small" RenderStyle="ButtonRenderStyle.Danger" RenderStyleMode="ButtonRenderStyleMode.Text" Click="() => SilmeSor((T)context.DataItem)" />
+            </CellDisplayTemplate>
+        </DxGridDataColumn>
+    </Columns>
+</DxGrid>
+
+<DxPopup @bind-Visible="_acik" HeaderText="@($"{Tekil} bilgileri")" Width="480px" ShowFooter="true" CloseOnOutsideClick="false">
+    <BodyContentTemplate Context="govde">
+        <DxFormLayout CaptionPosition="CaptionPosition.Vertical">
+            <DxFormLayoutItem Caption="Ad soyad" ColSpanMd="12"><DxTextBox @bind-Text="_ad" /></DxFormLayoutItem>
+            <DxFormLayoutItem Caption="Telefon" ColSpanMd="12"><DxTextBox @bind-Text="_telefon" /></DxFormLayoutItem>
+            <DxFormLayoutItem Caption="E-posta" ColSpanMd="12"><DxTextBox @bind-Text="_eposta" /></DxFormLayoutItem>
+            <DxFormLayoutItem Caption="@EkBilgiAdi" ColSpanMd="12"><DxTextBox @bind-Text="_ek" /></DxFormLayoutItem>
+        </DxFormLayout>
+        @if (_hata is not null) { <p class="form-hata" role="alert">@_hata</p> }
+    </BodyContentTemplate>
+    <FooterContentTemplate Context="alt">
+        <DxButton Text="Vazgeç" RenderStyle="ButtonRenderStyle.Secondary" RenderStyleMode="ButtonRenderStyleMode.Outline" Click="() => _acik = false" />
+        <DxButton Text="Kaydet" Click="Kaydet" />
+    </FooterContentTemplate>
+</DxPopup>
+<SilmeOnayi @ref="_onay" />
+
+@code {
+    [Parameter, EditorRequired] public string Baslik { get; set; } = "";
+    [Parameter, EditorRequired] public string Tekil { get; set; } = "";
+    [Parameter, EditorRequired] public string EkBilgiAdi { get; set; } = "";
+
+    private List<T> _kisiler = [];
+    private Dictionary<int, int> _acikDava = [];
+    private SilmeOnayi _onay = default!;
+    private bool _acik;
+    private int _id;
+    private string _ad = "", _telefon = "", _eposta = "", _ek = "";
+    private string? _hata;
+
+    protected override Task OnInitializedAsync() => Yukle();
+
+    private async Task Yukle()
+    {
+        _kisiler = await Servis.ListeleAsync();
+        _acikDava = (await Davalar.ListeleAsync()).Where(d => d.AcikMi)
+            .GroupBy(d => typeof(T) == typeof(Avukat) ? d.AvukatId : d.MuvekkilId).ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    private void Ac(T? kisi)
+    {
+        (_id, _ad, _telefon, _eposta, _ek) = kisi is null ? (0, "", "", "", "") : (kisi.Id, kisi.AdSoyad, kisi.Telefon, kisi.Eposta, kisi.EkBilgi);
+        (_hata, _acik) = (null, true);
+    }
+
+    private async Task Kaydet()
+    {
+        try { await Servis.KaydetAsync(new T { Id = _id, AdSoyad = _ad, Telefon = _telefon, Eposta = _eposta, EkBilgi = _ek }); }
+        catch (ThemisHatasi hata) { _hata = hata.Message; return; }
+        _acik = false;
+        await Yukle();
+    }
+
+    private void SilmeSor(T kisi) => _onay.Sor($"{kisi.AdSoyad} kaydı kalıcı olarak silinecek.", async () =>
+    {
+        if (await DeneAsync(() => Servis.SilAsync(kisi), "Kayıt silindi")) await Yukle();
+    });
+}

@@ -1,0 +1,66 @@
+@page "/"
+@inherits SayfaTemeli
+@inject PanoServisi Servis
+
+<PageTitle>Pano · Themis</PageTitle>
+<header class="baslik">
+    <div><h1>@DateTime.Now.ToString("d MMMM dddd")</h1><p>Önce hangi dosyaya bakmalı?</p></div>
+</header>
+
+@if (_ozet is { } o)
+{
+    <div class="pano">
+        <section class="oncelik">
+            @foreach (var x in o.Oncelikliler)
+            {
+                <a href="/davalar/@x.Dava.Id" class="@(x.Puan >= 60 ? "acil" : "")">
+                    <span class="puan" title="Öncelik puanı (0-100)">@x.Puan</span>
+                    <span>
+                        <b>@x.Dava.Baslik</b>
+                        <small>@x.Dava.Muvekkil?.AdSoyad, @x.Dava.Avukat?.AdSoyad</small>
+                        <span class="nedenler">@string.Join(" · ", x.Nedenler.Select(n => n.Aciklama))</span>
+                    </span>
+                </a>
+            }
+            @if (o.Oncelikliler.Count == 0) { <p>Acil dosya yok.</p> }
+        </section>
+
+        <aside>
+            <dl class="sayilar">
+                <div><dt>Açık dava</dt><dd>@o.AcikDava</dd></div>
+                <div><dt>7 günde duruşma</dt><dd>@o.HaftalikDurusma</dd></div>
+                <div class="@(o.GecikenGorev > 0 ? "uyari" : "")"><dt>Geciken görev</dt><dd>@o.GecikenGorev</dd></div>
+                <div><dt>Kalan alacak</dt><dd>@Bicim.Tl(o.ToplamAlacak)</dd></div>
+            </dl>
+            <h2>Yaklaşan duruşmalar</h2>
+            <ul class="durusmalar">
+                @foreach (var d in o.YaklasanDurusmalar)
+                {
+                    <li><time>@d.Baslangic.ToString("d MMM")<b>@d.Baslangic.ToString("HH:mm")</b></time><a href="/davalar/@d.DavaId">@d.Dava?.Baslik</a><small>@d.Salon, @Bicim.GunFarki(d.Baslangic)</small></li>
+                }
+            </ul>
+        </aside>
+
+        <section class="grafik">
+            <h2>Son 6 ay: tahsilat ve masraf</h2>
+            <DxChart Data="o.Finans" Width="100%" Height="260px">
+                <DxChartLegend Position="RelativePosition.Outside" HorizontalAlignment="HorizontalAlignment.Left" VerticalAlignment="VerticalEdge.Top" />
+                <DxChartBarSeries Name="Tahsilat" ArgumentField="@((AylikFinans f) => f.Ay)" ValueField="@((AylikFinans f) => f.Tahsilat)" Color="@System.Drawing.ColorTranslator.FromHtml("#1d6b50")" />
+                <DxChartBarSeries Name="Masraf" ArgumentField="@((AylikFinans f) => f.Ay)" ValueField="@((AylikFinans f) => f.Masraf)" Color="@System.Drawing.ColorTranslator.FromHtml("#c0444a")" />
+                <DxChartTooltip Enabled="true"><div class="ipucu">@Bicim.Tl(Convert.ToDecimal(context.Point.Value))</div></DxChartTooltip>
+            </DxChart>
+        </section>
+        <section class="dagilim">
+            <h2>Açık dosyalar</h2>
+            @foreach (var t in o.Dagilim)
+            {
+                <div><span>@t.Tur</span><i style="width:@(100 * t.Adet / o.Dagilim.Max(x => x.Adet))%"></i><b>@t.Adet</b></div>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private PanoOzeti? _ozet;
+    protected override async Task OnInitializedAsync() => _ozet = await Servis.OzetAsync(DateTime.Now);
+}
