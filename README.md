@@ -2,6 +2,8 @@
 
 Müvekkil, dava, duruşma, görev ve hesap kayıtlarını tek yerde tutan bir büro uygulaması. Nesne Tabanlı Programlama dersi dönem projesidir. Örnek kayıtların tamamı uydurmadır; uygulama hukuki tavsiye vermez.
 
+![Pano ekranı](docs/ekranlar/pano.jpg)
+
 ## Özellikler
 
 - **Öncelik panosu:** Açık davaları 0-100 arası puanlar ve nedenini yazar (ör. "Duruşma yarın", "Müvekkil tutuklu").
