@@ -92,4 +92,4 @@ Dava türleri tek tabloda tutulur (TPH); `DavaTuru` sütunu satırın hangi sın
 
 ## Yapay zeka araçlarının kullanımı
 
-Bu projenin geliştirilmesinde Claude Code'dan kod yardımı alınmıştır.
+Projenin ilk sürümünün kodu Claude Code adlı yapay zeka aracıyla hazırlanmıştır.
