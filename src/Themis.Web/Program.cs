@@ -12,14 +12,23 @@ using Themis.YapayZeka;
 var kultur = CultureInfo.GetCultureInfo("tr-TR");
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = kultur;
 
-var builder = WebApplication.CreateBuilder(args);
+// Kurulu sürüm: adres sabittir. Uygulama zaten açıksa ikinci kez başlatmak yerine tarayıcı açılır.
+var kurulu = KuruluSurum.Mi;
+if (kurulu && KuruluSurum.ZatenCalisiyor())
+{
+    KuruluSurum.TarayiciyiAc();
+    return;
+}
+
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, ContentRootPath = kurulu ? AppContext.BaseDirectory : null });
+if (kurulu) builder.WebHost.UseUrls(KuruluSurum.Adres);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddDevExpressBlazor();
 builder.Services.AddSingleton<IDxLocalizationService, TurkceCeviri>();
 
 // Veri erişimi
-var veriKlasoru = Path.Combine(builder.Environment.ContentRootPath, "veri");
+var veriKlasoru = kurulu ? KuruluSurum.VeriKlasoru : Path.Combine(builder.Environment.ContentRootPath, "veri");
 Directory.CreateDirectory(veriKlasoru);
 builder.Services.AddDbContextFactory<ThemisDbContext>(o => o.UseSqlite($"Data Source={Path.Combine(veriKlasoru, "themis.db")}"));
 builder.Services.AddSingleton(typeof(IDepo<>), typeof(EfDepo<>));
@@ -57,4 +66,5 @@ app.UseRequestLocalization(new RequestLocalizationOptions
 app.UseStaticFiles();
 app.UseAntiforgery();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+if (kurulu) app.Lifetime.ApplicationStarted.Register(KuruluSurum.TarayiciyiAc);
 app.Run();

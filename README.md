@@ -7,7 +7,7 @@ Müvekkil, dava, duruşma, görev ve hesap kayıtlarını tek yerde tutan bir b�
 ## Özellikler
 
 - **Öncelik panosu:** Açık davaları 0-100 arası puanlar ve nedenini yazar (ör. "Duruşma yarın", "Müvekkil tutuklu").
-- **Dava yönetimi:** Dört dava türü, türe özel alanlar, gerekli belgeler için otomatik görevler, Excel'e aktarma.
+- **Dava yönetimi:** Dört dava türü, türe özel alanlar, gerekli belgeler için otomatik görevler, Excel'e ve PDF'e aktarma.
 - **Duruşma takvimi:** Duruşma sürüklenerek taşınır. Avukatın başka duruşmasıyla çakışan saat kabul edilmez.
 - **Hesap takibi:** Vekâlet ücreti, masraf ve tahsilattan kalan borç hesaplanır.
 - **Yapay zeka:** Olay metninden dava türü tahmini, dosya özeti ve soru-cevap asistanı.
@@ -31,7 +31,19 @@ Veritabanı ilk açılışta `src/Themis.Web/veri/themis.db` olarak örnek veril
 
 DevExpress lisans anahtarı yoksa üstte değerlendirme şeridi görünür. Deneme anahtarını [DevExpress](https://www.devexpress.com/products/try/) hesabınızdan indirip derleme uyarısında yazan klasöre koyun. Anahtarı repoya eklemeyin.
 
-Testler:
+### Windows kurulum dosyası
+
+`Themis-Kurulum.exe` 64 bit Windows için hazırlanır ve hedef bilgisayarda .NET gerektirmez. macOS'ta üretmek için:
+
+```bash
+brew install makensis
+./kurulum/hazirla.sh
+```
+
+Dosya `kurulum/cikti` klasöründe oluşur. Kurulu sürümün kayıtları `%LOCALAPPDATA%\Themis\veri` klasöründedir. DevExpress'in deneme sürümü yeniden dağıtıma izin vermediği için kurulum dosyası repoya eklenmez.
+
+### Testler
+
 
 ```bash
 dotnet test
@@ -94,4 +106,4 @@ Dava türleri tek tabloda tutulur (TPH); `DavaTuru` sütunu satırın hangi sın
 
 ## Yapay zeka araçlarının kullanımı
 
-Projenin ilk sürümünün kodu Claude Code adlı yapay zeka aracıyla hazırlanmıştır.
+Projenin ilk sürümünün kodu, PDF çıktısı ve kurulum betiği Claude Code adlı yapay zeka aracıyla hazırlanmıştır.

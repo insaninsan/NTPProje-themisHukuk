@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="DevExpress.Blazor" Version="25.1.*" />
+    <!-- PDF çıktısı için: Windows dışında çizimi Skia yapar -->
+    <PackageReference Include="DevExpress.Drawing.Skia" Version="25.1.*" />
   </ItemGroup>
 
   <PropertyGroup>

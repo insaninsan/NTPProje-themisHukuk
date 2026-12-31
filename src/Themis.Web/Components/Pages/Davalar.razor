@@ -7,7 +7,8 @@
 <header class="baslik">
     <h1>Davalar</h1>
     <div class="dugmeler">
-        <DxButton Text="Excel'e aktar" RenderStyle="ButtonRenderStyle.Secondary" RenderStyleMode="ButtonRenderStyleMode.Outline" Click="Aktar" />
+        <DxButton Text="Excel'e aktar" RenderStyle="ButtonRenderStyle.Secondary" RenderStyleMode="ButtonRenderStyleMode.Outline" Click="ExceleAktar" />
+        <DxButton Text="PDF'e aktar" RenderStyle="ButtonRenderStyle.Secondary" RenderStyleMode="ButtonRenderStyleMode.Outline" Click="PdfeAktar" />
         <DxButton Text="Yeni dava" Click="() => _pencere.AcAsync()" />
     </div>
 </header>
@@ -37,5 +38,21 @@
     protected override async Task OnInitializedAsync() => _davalar = await Servis.ListeleAsync();
 
     private void Git(int id) => Gezgin.NavigateTo($"/davalar/{id}");
-    private Task Aktar() => DeneAsync(() => _tablo.ExportToXlsxAsync($"davalar-{DateTime.Today:yyyy-MM-dd}"));
+    private static string DosyaAdi => $"davalar-{DateTime.Today:yyyy-MM-dd}";
+
+    private Task ExceleAktar() => DeneAsync(() => _tablo.ExportToXlsxAsync(DosyaAdi));
+
+    // Tablodaki arama, süzme ve sıralama PDF'e de yansır.
+    private Task PdfeAktar() => DeneAsync(() => _tablo.ExportToPdfAsync(DosyaAdi, new GridPdfExportOptions
+    {
+        FitToPage = true,
+        CustomizeDocument = e => (e.PaperKind, e.Landscape) = (DevExpress.Drawing.Printing.DXPaperKind.A4, true),
+        CustomizeDocumentHeader = e => e.Text = $"Themis Dava Listesi ({DateTime.Now:d MMMM yyyy HH:mm})",
+        CustomizeCell = e =>
+        {
+            if (e.AreaType != DocumentExportAreaType.DataArea || e.Value is not DavaDurumu durum) return;
+            e.Text = Bicim.DurumAdlari[durum];
+            e.Handled = true;
+        },
+    }));
 }
