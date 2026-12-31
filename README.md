@@ -1,5 +1,7 @@
 # Themis: Hukuk Bürosu Dava Takip Sistemi
 
+**📄 Proje raporu: [PDF olarak aç](rapor/Themis-Proje-Raporu.pdf) · [Word dosyası](rapor/Themis-Proje-Raporu.docx)**
+
 Müvekkil, dava, duruşma, görev ve hesap kayıtlarını tek yerde tutan bir büro uygulaması. Nesne Tabanlı Programlama dersi dönem projesidir. Örnek kayıtların tamamı uydurmadır; uygulama hukuki tavsiye vermez.
 
 ![Pano ekranı](docs/ekranlar/pano.jpg)
